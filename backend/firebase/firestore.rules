@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+    function isUser(uid) { return isSignedIn() && request.auth.uid == uid; }
+
+    function isGroupMember(gid) {
+      return isSignedIn() && exists(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid));
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow write: if isUser(uid);
+    }
+
+    match /groups/{gid} {
+      allow read: if isGroupMember(gid);
+      allow create: if isSignedIn();
+      allow update, delete: if isGroupMember(gid);
+
+      match /members/{uid} {
+        allow read: if isGroupMember(gid);
+        allow write: if isUser(uid) || isGroupMember(gid);
+      }
+    }
+
+    match /day_statuses/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+    }
+
+    match /device_tokens/{id} {
+      allow create, update: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow read: if false;
+    }
+
+    match /support_alert_jobs/{id} {
+      allow read, write: if false;
+    }
+  }
+}
