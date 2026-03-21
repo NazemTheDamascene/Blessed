@@ -35,10 +35,9 @@ struct DayStatuses: Codable, Hashable {
     var statuses: [Prayer: PrayerStatus]
 
     static func empty(for date: String) -> DayStatuses {
-        let items = Dictionary(uniqueKeysWithValues: Prayer.allCases.map { prayer in
-            (prayer, PrayerStatus(prayer: prayer, status: .unmarked, markedAt: nil))
-        })
-        return DayStatuses(date: date, statuses: items)
+        DayStatuses(date: date, statuses: Dictionary(uniqueKeysWithValues: Prayer.allCases.map {
+            ($0, PrayerStatus(prayer: $0, status: .unmarked, markedAt: nil))
+        }))
     }
 }
 
@@ -61,4 +60,13 @@ struct PrayerWindow: Codable, Hashable {
     let start: Date
     let end: Date
     let alertBoundary: Date
+}
+
+struct BuddyStatus: Identifiable, Codable, Hashable {
+    let id: String
+    var displayName: String
+    var initials: String
+    var completedCount: Int
+    var totalCount: Int
+    var summary: String
 }

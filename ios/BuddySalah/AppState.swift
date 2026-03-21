@@ -3,16 +3,23 @@ import Combine
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published var profile: UserProfile?
+    @Published var profile = UserProfile(
+        id: "demo-user",
+        displayName: "Demo User",
+        locale: Locale.current.language.languageCode?.identifier ?? "en",
+        timeZoneIdentifier: TimeZone.current.identifier,
+        maxGroups: 5
+    )
     @Published var groups: [Group] = []
     @Published var selectedGroupID: String?
     @Published var todayStatuses: DayStatuses = .empty(for: DateFormatter.dayKey.string(from: .now))
     @Published var prayerWindows: [Prayer: PrayerWindow] = [:]
+    @Published var buddyStatuses: [BuddyStatus] = []
     @Published var isSyncing = false
 
     func bootstrap() async {
-        await loadGroups()
         prayerWindows = PrayerTimeService().compute(for: .now, timeZone: .current).items
+        await loadGroups()
         await refreshToday()
     }
 
@@ -22,6 +29,7 @@ final class AppState: ObservableObject {
             selectedGroupID = selectedGroupID ?? groups.first?.id
         } catch {
             groups = []
+            selectedGroupID = nil
         }
     }
 
@@ -32,8 +40,12 @@ final class AppState: ObservableObject {
         let date = DateFormatter.dayKey.string(from: .now)
         do {
             todayStatuses = try await APIClient.shared.fetchDay(date: date)
+            if let selectedGroupID {
+                buddyStatuses = try await APIClient.shared.fetchBuddyStatuses(groupID: selectedGroupID, date: date)
+            }
         } catch {
             todayStatuses = .empty(for: date)
+            buddyStatuses = []
         }
     }
 
@@ -41,8 +53,7 @@ final class AppState: ObservableObject {
         let date = DateFormatter.dayKey.string(from: .now)
         do {
             try await APIClient.shared.mark(date: date, prayer: prayer)
-            todayStatuses.statuses[prayer]?.status = .marked
-            todayStatuses.statuses[prayer]?.markedAt = .now
+            await refreshToday()
         } catch {
             return
         }
